@@ -1,125 +1,78 @@
-# Student Management System (MongoDB)
+# Student Management System (PostgreSQL)
 
-A GitHub- and GitHub Codespaces-ready full-stack application.
+A full-stack academic administration portal for **Kargil DCPD** built with React, Express, and PostgreSQL, ready for free cloud deployment on Render.
 
 ## Stack
-- Frontend: React + Vite
-- Backend: Node.js + Express
-- Database: MongoDB + Mongoose
-- Containers: Docker + Docker Compose
+- **Frontend**: React 18 + Vite 8
+- **Backend**: Node.js + Express (`backend/src/server.js`)
+- **Database**: PostgreSQL (`pg`) with automatic schema initialization on boot
+- **Cloud Deployment**: Render Blueprint (`render.yaml`) serving both frontend and API from one free web service
+- **Containers**: Docker + Docker Compose (`compose.yaml`)
 
 ## Features
-- Dashboard with student count and course summary
-- Add, edit, search, and delete students
-- Form validation and API error messages
-- REST API with health endpoint
-- MongoDB persistence
-- Docker Compose for the full stack
+- **Admin Portal**: JWT login and setup-key protected admin registration (`Register Admin` tab)
+- **Dashboard Overview**: Live student, course, semester, and today's attendance KPIs with interactive distribution charts
+- **Student Directory**: Add, edit, delete, search, filter by course/semester, and export filtered records as CSV
+- **Daily Attendance**: Date-based roll call with bulk actions (`Mark Filtered Present` / `Absent`) and batch persistence
+- **REST API**: Health check (`/api/health`), auth, student CRUD, and attendance endpoints
 
-## Run in GitHub Codespaces (recommended)
+## Free Cloud Deployment on Render
 
-1. Upload this folder to a GitHub repository, or open the repository in Codespaces.
-2. In the Codespaces terminal, run:
+This repository includes a [`render.yaml`](render.yaml) Blueprint that deploys the React frontend and Express API together on a single free Render Web Service plus a free PostgreSQL database:
 
-   ```bash
-   cp Backend/.env.example Backend/.env
-   docker compose up --build
-   ```
+1. Push this repository to GitHub (`main` branch).
+2. Open [Render Dashboard](https://dashboard.render.com) → **New +** → **Blueprint** and select this GitHub repository.
+3. Render automatically provisions:
+   - Web service `student-management-system` (`plan: free`)
+   - PostgreSQL database `student-management-db` (`plan: free`)
+   - Generated secrets for `JWT_SECRET` and `ADMIN_SETUP_KEY`
+4. After the first deploy completes:
+   - Open your Render service → **Environment** and copy the generated `ADMIN_SETUP_KEY`.
+   - Open your live app URL, switch to **Register Admin**, enter a username, a 12+ character password, and the `ADMIN_SETUP_KEY`, then sign in.
 
-3. Open the **Ports** tab:
-   - Port `5173` — frontend
-   - Port `5000` — backend API
-   - Port `27017` — MongoDB (keep private; it need not be forwarded)
+> **Long-term Free Database Tip:** Render's free PostgreSQL tier expires 30 days after creation. To keep your database free indefinitely, create a free PostgreSQL database on [Neon](https://neon.tech) or [Supabase](https://supabase.com) and paste its connection string into `DATABASE_URL` in Render's **Environment** settings (SSL is enabled automatically for external Postgres hosts).
 
-The frontend uses `/api` and Vite proxies API requests to the backend container.
+## Local Development (without Docker)
 
-> If Docker is unavailable in your Codespace, use the manual setup below and connect to a MongoDB instance such as MongoDB Atlas.
+You need Node.js 20+ and a PostgreSQL connection string (`DATABASE_URL`).
 
-## Manual development (without Docker)
-
-You need Node.js 20+ and a MongoDB connection string.
-
-### Backend
-
+### 1. Backend
 ```bash
-cd Backend
+cd backend
 cp .env.example .env
+# Edit backend/.env with your DATABASE_URL, JWT_SECRET, and ADMIN_SETUP_KEY
 npm install
-```
-
-Edit `Backend/.env` and set `MONGODB_URI` to your local MongoDB or MongoDB Atlas URI. Then:
-
-```bash
 npm run dev
 ```
+Backend listens on `http://localhost:5000`. Tables (`admins`, `students`, `attendance`) are created automatically on startup.
 
-Backend listens on `http://localhost:5000`.
-
-### Frontend (new terminal)
-
+### 2. Frontend (new terminal)
 ```bash
-cd Frontend
+cd frontend
 npm install
-npm run dev -- --host 0.0.0.0
+npm run dev
 ```
+Frontend listens on `http://localhost:5173` and proxies `/api` to `http://localhost:5000`.
 
-Open port `5173`. The Vite development server proxies `/api` to `http://localhost:5000`.
-
-## API
-
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/api/health` | API and database status |
-| GET | `/api/students` | List students; optional `?search=` |
-| GET | `/api/students/:id` | Get one student |
-| POST | `/api/students` | Create student |
-| PUT | `/api/students/:id` | Update student |
-| DELETE | `/api/students/:id` | Delete student |
-
-Example student JSON:
-
-```json
-{
-  "name": "Aarav Sharma",
-  "email": "aarav@example.com",
-  "rollNumber": "KARGIL-001",
-  "course": "Computer Science",
-  "year": 2,
-  "phone": "9876543210"
-}
+## Local Docker Compose
+```bash
+docker compose up --build
 ```
+- Frontend (Nginx): `http://localhost:5173`
+- Backend API: `http://localhost:5000`
+- PostgreSQL: internal service `postgres:5432`
 
-## Project structure
+## API Endpoints
 
-```text
-student-management-system-mongodb/
-├── Backend/
-│   ├── src/
-│   │   ├── config/db.js
-│   │   ├── controllers/studentController.js
-│   │   ├── middleware/errorHandler.js
-│   │   ├── models/Student.js
-│   │   ├── routes/studentRoutes.js
-│   │   └── server.js
-│   ├── .env.example
-│   ├── Dockerfile
-│   └── package.json
-├── Frontend/
-│   ├── src/
-│   │   ├── App.jsx
-│   │   ├── main.jsx
-│   │   └── style.css
-│   ├── index.html
-│   ├── nginx.conf
-│   ├── Dockerfile
-│   ├── package.json
-│   └── vite.config.js
-├── .dockerignore
-├── .gitignore
-└── compose.yaml
-```
-
-## Notes
-- Change default credentials and secrets before deploying publicly.
-- `Backend/.env` is ignored by Git; commit `.env.example`, never real secrets.
-- For production, use managed MongoDB, HTTPS, authentication, authorization, rate limiting, and backups.
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| GET | `/api/health` | Public | API and PostgreSQL connection health |
+| POST | `/api/auth/register` | Setup Key | Register admin (`username`, `password >= 12`, `setupKey`) |
+| POST | `/api/auth/login` | Public | Authenticate admin and return JWT |
+| GET | `/api/students` | Public | List students; optional `?search=` |
+| GET | `/api/students/:id` | Public | Get one student by ID |
+| POST | `/api/students` | Bearer JWT | Create student |
+| PUT | `/api/students/:id` | Bearer JWT | Update student |
+| DELETE | `/api/students/:id` | Bearer JWT | Delete student |
+| GET | `/api/attendance?date=YYYY-MM-DD` | Bearer JWT | Get attendance records for a date |
+| POST | `/api/attendance` | Bearer JWT | Batch upsert attendance records for a date |
